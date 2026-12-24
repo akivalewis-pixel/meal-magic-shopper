@@ -1,5 +1,6 @@
 
-import React, { useMemo, useCallback } from "react";
+import React, { useMemo, useCallback, useState } from "react";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import { GroceryItem } from "@/types";
 import { ItemRow } from "./ItemRow";
 import { CategoryHeader } from "./CategoryHeader";
@@ -32,8 +33,13 @@ export const SimpleListView = React.memo(({
   const isMobile = useIsMobile();
   const { getCategoryDisplayName } = useCustomCategories();
   
-  // Items should only include unchecked items
+  // Unchecked items make up the main list; checked ones collapse into one section at the bottom
   const activeItems = items.filter(item => !item.checked);
+  const checkedItems = useMemo(
+    () => items.filter(item => item.checked).sort((a, b) => a.name.localeCompare(b.name)),
+    [items]
+  );
+  const [showChecked, setShowChecked] = useState(false);
   console.log("SimpleListView: Displaying", activeItems.length, "active items out of", items.length, "total items");
 
   // Function to get the display category name using the unified system
@@ -97,10 +103,42 @@ export const SimpleListView = React.memo(({
     return currentGrouping;
   }, [activeItems, groupByStore, customCategoryNames]);
 
+  const checkedSection = checkedItems.length > 0 && (
+    <div className="border-t border-border pt-2">
+      <button
+        type="button"
+        onClick={() => setShowChecked(open => !open)}
+        aria-expanded={showChecked}
+        className="flex min-h-[44px] w-full items-center gap-2 rounded-md px-2 text-left font-semibold text-muted-foreground hover:bg-muted/50"
+      >
+        {showChecked ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+        Checked ({checkedItems.length})
+      </button>
+      {showChecked && (
+        <ul>
+          {checkedItems.map(item => (
+            <ItemRow
+              key={`${item.id}-checked`}
+              item={item}
+              onUpdateItem={onUpdateItem}
+              onToggleItem={onToggleItem}
+              onDeleteItem={onDeleteItem}
+              availableStores={availableStores}
+              onAddStore={onAddStore}
+            />
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+
   if (activeItems.length === 0) {
     return (
-      <div className="text-center py-10 text-gray-500">
-        <p>No active items in your shopping list</p>
+      <div className="space-y-4">
+        <div className="text-center py-10 text-gray-500">
+          <p>{checkedItems.length > 0 ? "Everything is checked off" : "No active items in your shopping list"}</p>
+        </div>
+        {checkedSection}
       </div>
     );
   }
@@ -124,7 +162,7 @@ export const SimpleListView = React.memo(({
                 onCategoryNameChange={onCategoryNameChange}
                 itemCount={categoryItems.length}
               />
-              <ul className={`space-y-${isMobile ? "2" : "1"}`}>
+              <ul>
                 {categoryItems.map(item => (
                 <ItemRow
                   key={`${item.id}-${item.category}-${item.store}-${item.__updateTimestamp || 0}`}
@@ -141,6 +179,7 @@ export const SimpleListView = React.memo(({
           ))}
         </div>
       ))}
+      {checkedSection}
     </div>
   );
 });

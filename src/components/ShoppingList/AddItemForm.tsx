@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -9,6 +9,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useCustomCategories } from "@/contexts/CustomCategoriesContext";
 import { GroceryItem } from "@/types";
 import { v4 as uuidv4 } from "uuid";
+import { getLastUsedStore } from "@/utils/itemHistory";
+import { loadLastStoreMap } from "@/utils/itemHistoryLoader";
 
 interface AddItemFormProps {
   open: boolean;
@@ -33,6 +35,9 @@ export const AddItemForm = ({
   const [quantity, setQuantity] = useState("1");
   const [category, setCategory] = useState("other");
   const [store, setStore] = useState("Unassigned"); // Default to "Unassigned"
+  // Once the user picks a store themselves, stop suggesting one.
+  const [storeTouched, setStoreTouched] = useState(false);
+  const [lastStores, setLastStores] = useState<Map<string, string>>(new Map());
   const [searchTerm, setSearchTerm] = useState("");
   const [activeTab, setActiveTab] = useState<"add" | "search">("add");
   const { getAllCategories, getCategoryDisplayName } = useCustomCategories();
@@ -42,6 +47,22 @@ export const AddItemForm = ({
       onSearchArchivedItems(activeTab === "search");
     }
   }, [activeTab, onSearchArchivedItems]);
+
+  // Load where each item was last bought, every time the form opens.
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    loadLastStoreMap()
+      .then((map) => { if (active) setLastStores(map); })
+      .catch(() => { /* No history available: the store simply stays Unassigned. */ });
+    return () => { active = false; };
+  }, [open]);
+
+  const rememberedStore = useMemo(
+    () => getLastUsedStore(name, lastStores, availableStores),
+    [name, lastStores, availableStores]
+  );
+  const selectedStore = storeTouched ? store : (rememberedStore ?? "Unassigned");
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -53,7 +74,7 @@ export const AddItemForm = ({
       quantity: quantity || "1",
       category: category as any,
       checked: false,
-      store: store
+      store: selectedStore
     };
 
     console.log("AddItemForm: Creating new item:", newItem);
@@ -68,6 +89,7 @@ export const AddItemForm = ({
     setQuantity("1");
     setCategory("other");
     setStore("Unassigned"); // Reset to "Unassigned"
+    setStoreTouched(false);
     setSearchTerm("");
     setActiveTab("add");
   };
@@ -139,8 +161,11 @@ export const AddItemForm = ({
               <div>
                 <Label htmlFor="item-store">Store</Label>
                 <Select
-                  value={store}
-                  onValueChange={(value) => setStore(value)}
+                  value={selectedStore}
+                  onValueChange={(value) => {
+                    setStore(value);
+                    setStoreTouched(true);
+                  }}
                 >
                   <SelectTrigger id="item-store" className="mt-1">
                     <SelectValue placeholder="Select store" />
@@ -156,6 +181,11 @@ export const AddItemForm = ({
                       ))}
                   </SelectContent>
                 </Select>
+                {!storeTouched && rememberedStore && (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Last bought at {rememberedStore}
+                  </p>
+                )}
               </div>
 
               <DialogFooter>

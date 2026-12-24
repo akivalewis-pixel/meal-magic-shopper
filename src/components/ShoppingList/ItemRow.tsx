@@ -113,14 +113,51 @@ export const ItemRow = ({
 
   const isMobile = useIsMobile();
 
+  // The whole 44px square toggles the item, so it is easy to hit in the store.
+  const toggleTarget = (
+    <span
+      onClick={handleToggle}
+      className="flex h-11 w-11 flex-shrink-0 cursor-pointer items-center justify-center"
+    >
+      <Checkbox
+        checked={!!item.checked}
+        onCheckedChange={handleToggle}
+        aria-label={item.checked ? `Uncheck ${item.name}` : `Check off ${item.name}`}
+        className="pointer-events-none"
+      />
+    </span>
+  );
+
+  const deleteButton = onDeleteItem && (
+    <Button
+      variant="ghost"
+      size="icon"
+      className="h-11 w-11 md:h-8 md:w-8 flex-shrink-0 text-muted-foreground hover:text-destructive"
+      onClick={() => onDeleteItem(item.id)}
+      title="Delete item permanently"
+      aria-label={`Delete ${item.name}`}
+    >
+      <Trash2 className="h-4 w-4" />
+    </Button>
+  );
+
+  // Checked-off items: a compact, struck-through row that can be unchecked or deleted.
+  if (item.checked) {
+    return (
+      <li className="flex min-h-[44px] items-center gap-1 border-b border-border bg-muted/50">
+        {toggleTarget}
+        <span className="flex-1 min-w-0 truncate text-left text-muted-foreground line-through">
+          {item.name}
+        </span>
+        {deleteButton}
+      </li>
+    );
+  }
+
   return (
-    <li className={`flex ${isMobile ? 'flex-col gap-1' : 'items-center gap-3'} py-2 border-b border-border`}>
-      <div className="flex items-center gap-3">
-        <Checkbox
-          checked={false}
-          onCheckedChange={handleToggle}
-          className="flex-shrink-0"
-        />
+    <li className={`flex ${isMobile ? 'flex-col' : 'items-center gap-3'} min-h-[44px] py-1 border-b border-border`}>
+      <div className="flex flex-1 min-w-0 items-center gap-1">
+        {toggleTarget}
         
         <div className="flex-1 min-w-0">
           {isEditingName ? (
@@ -134,7 +171,7 @@ export const ItemRow = ({
               autoFocus
             />
           ) : (
-            <div onClick={handleNameClick} className="cursor-pointer text-left">
+            <div onClick={handleNameClick} className="flex min-h-[44px] flex-wrap items-center cursor-pointer text-left">
               <span className="font-medium text-left">{item.name}</span>
               {item.meal && (
                 <span className="text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded ml-2">
@@ -145,25 +182,15 @@ export const ItemRow = ({
           )}
         </div>
 
-        {!isMobile && onDeleteItem && (
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8 flex-shrink-0 text-muted-foreground hover:text-destructive"
-            onClick={() => onDeleteItem(item.id)}
-            title="Delete item permanently"
-          >
-            <Trash2 className="h-4 w-4" />
-          </Button>
-        )}
+        {!isMobile && deleteButton}
       </div>
       
-      <div className={`flex items-center gap-2 ${isMobile ? 'pl-9' : ''} flex-shrink-0`}>
+      <div className={`flex items-center gap-2 ${isMobile ? 'pl-11 pb-1' : ''} flex-shrink-0`}>
         <Input
           value={localQuantity}
           onChange={handleQuantityInputChange}
           onBlur={handleQuantityCommit}
-          className="w-20 h-8 text-center"
+          className="w-20 h-11 md:h-8 text-center"
           placeholder="Qty"
         />
         
@@ -179,17 +206,7 @@ export const ItemRow = ({
           onCategoryChange={handleCategoryChange}
         />
 
-        {isMobile && onDeleteItem && (
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8 flex-shrink-0 text-muted-foreground hover:text-destructive"
-            onClick={() => onDeleteItem(item.id)}
-            title="Delete item permanently"
-          >
-            <Trash2 className="h-4 w-4" />
-          </Button>
-        )}
+        {isMobile && deleteButton}
       </div>
     </li>
   );

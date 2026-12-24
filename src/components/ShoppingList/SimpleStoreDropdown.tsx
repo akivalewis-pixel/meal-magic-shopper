@@ -95,7 +95,7 @@ export const SimpleStoreDropdown = React.memo(({
       <select
         value={currentStore}
         onChange={handleChange}
-        className={`${isMobile ? 'w-28' : 'w-32'} h-8 text-xs bg-background border rounded px-2 focus:outline-none focus:ring-2 focus:ring-ring transition-all duration-200 ${
+        className={`${isMobile ? 'w-28' : 'w-32'} h-11 md:h-8 text-xs bg-background border rounded px-2 focus:outline-none focus:ring-2 focus:ring-ring transition-all duration-200 ${
           isUpdating 
             ? 'border-primary bg-primary/10 shadow-sm' 
             : 'border-input hover:border-muted-foreground'

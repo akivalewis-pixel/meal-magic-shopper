@@ -30,6 +30,7 @@ export const ShoppingListActions = ({
   sortBy,
   setSortBy,
   setIsEditingStores,
+  availableStores,
   setIsAddingItem,
   canAddItem,
   onResetList,
@@ -47,6 +48,7 @@ export const ShoppingListActions = ({
         onResetList={onResetList}
         groceryItems={groceryItems}
         onAddItems={onAddItems}
+        availableStores={availableStores}
       />
       
       <div className="mb-6">

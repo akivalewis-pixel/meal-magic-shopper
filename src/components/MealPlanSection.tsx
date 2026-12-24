@@ -7,6 +7,7 @@ import { MealRecommendations } from "./MealRecommendations";
 import { AddRecipeDialog } from "./MealPlan/AddRecipeDialog";
 import { DroppableDay } from "./MealPlan/DroppableDay";
 import { MealPlanHeader } from "./MealPlan/MealPlanHeader";
+import { QuickAddFavorites } from "./MealPlan/QuickAddFavorites";
 import { Meal, DietaryPreference, WeeklyMealPlan } from "@/types";
 import { daysOfWeek } from "@/utils/constants";
 import { useToast } from "@/hooks/use-toast";
@@ -132,6 +133,12 @@ export const MealPlanSection = ({
     <DndProvider backend={HTML5Backend}>
       <section id="meal-plan" className="py-8">
         <div className="container mx-auto">
+          <QuickAddFavorites
+            meals={meals}
+            weeklyPlans={weeklyPlans}
+            onAddMealToDay={onAddMealToDay}
+          />
+
           <MealPlanHeader
             onAddRecipe={() => {
               setSelectedDay(daysOfWeek.find(day => !getMealsForDay(day).length) || 'Sunday');

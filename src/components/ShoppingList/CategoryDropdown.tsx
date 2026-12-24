@@ -95,7 +95,7 @@ export const CategoryDropdown = ({
         <Button 
           variant="outline" 
           size="sm" 
-          className="h-8 text-xs min-w-20 justify-between"
+          className="h-11 md:h-8 text-xs min-w-20 justify-between"
           onClick={handleTriggerClick}
         >
           <span className="truncate">{getCurrentDisplayName()}</span>

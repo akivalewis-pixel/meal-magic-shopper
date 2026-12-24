@@ -195,3 +195,36 @@ export const getFrequentlyUsedMeals = (weeklyPlans: WeeklyMealPlan[]): Array<{ m
   return Array.from(mealCounts.values())
     .sort((a, b) => b.count - a.count);
 };
+
+export interface QuickAddFavorite {
+  meal: Meal;
+  /** How many saved plans include this meal (0 for a saved meal that was never in a plan). */
+  count: number;
+}
+
+/**
+ * Favorites for the Quick-Add strip: the meals used most often in saved plans,
+ * topped up with saved meals that are not on a day right now.
+ */
+export const getQuickAddFavorites = (
+  weeklyPlans: WeeklyMealPlan[],
+  meals: Meal[],
+  limit: number = 8
+): QuickAddFavorite[] => {
+  const favorites: QuickAddFavorite[] = getFrequentlyUsedMeals(weeklyPlans).slice(0, limit);
+  const seen = new Set(favorites.map(f => f.meal.title.trim().toLowerCase()));
+
+  const unscheduled = meals
+    .filter(meal => meal.title && (!meal.day || meal.day === ""))
+    .sort((a, b) => (b.rating || 0) - (a.rating || 0));
+
+  for (const meal of unscheduled) {
+    if (favorites.length >= limit) break;
+    const key = meal.title.trim().toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    favorites.push({ meal, count: 0 });
+  }
+
+  return favorites;
+};

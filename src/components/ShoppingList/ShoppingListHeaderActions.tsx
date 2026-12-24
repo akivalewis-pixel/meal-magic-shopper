@@ -1,24 +1,31 @@
 
 import React, { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { 
-  Plus, 
-  Settings, 
-  RefreshCw, 
-  List, 
+import {
+  Plus,
+  RefreshCw,
   Store,
   Tags,
-  History
+  History,
+  ListPlus,
+  Loader2,
+  MoreHorizontal,
+  Printer,
+  Share2,
 } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { CategoryManagementDialog } from "./CategoryManagementDialog";
 import { FrequentItemsDialog } from "./FrequentItemsDialog";
-import { GroceryItem } from "@/types";
+import { ShareDialog, generateShoppingListContent } from "@/components/Share";
+import { usePrintLogic } from "@/components/Print/usePrintLogic";
+import { useWeeklyBasics } from "@/hooks/useWeeklyBasics";
+import { GroceryItem, Meal } from "@/types";
 
 interface ShoppingListHeaderActionsProps {
   viewMode: "list" | "board";
@@ -28,81 +35,123 @@ interface ShoppingListHeaderActionsProps {
   onReset: () => void;
   onAddItems?: (items: Omit<GroceryItem, 'id' | 'checked'>[]) => void;
   groceryItems?: GroceryItem[];
+  availableStores?: string[];
+  meals?: Meal[];
 }
+
+// 44px tall on phones for easy tapping, compact on larger screens.
+const touchSize = "h-11 md:h-9";
+const menuItemSize = "min-h-11 md:min-h-0";
 
 export const ShoppingListHeaderActions = ({
   onManageStores,
   onAddItem,
   onReset,
   onAddItems,
-  groceryItems = []
+  groceryItems = [],
+  availableStores = [],
+  meals = []
 }: ShoppingListHeaderActionsProps) => {
   const [isCategoryDialogOpen, setIsCategoryDialogOpen] = useState(false);
   const [showFrequentItems, setShowFrequentItems] = useState(false);
+  const [isShareOpen, setIsShareOpen] = useState(false);
+  const { handlePrint } = usePrintLogic();
+  const { addWeeklyBasics, loading: addingBasics } = useWeeklyBasics({
+    currentItems: groceryItems,
+    availableStores,
+    onAddItems,
+  });
 
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={onManageStores}
-          className="flex items-center gap-1"
-        >
-          <Store className="h-4 w-4" />
-          <span className="hidden sm:inline">Stores</span>
-        </Button>
+        {onAddItems && (
+          <Button
+            size="sm"
+            onClick={addWeeklyBasics}
+            disabled={addingBasics}
+            className={`${touchSize} flex items-center gap-1.5`}
+          >
+            {addingBasics ? <Loader2 className="h-4 w-4 animate-spin" /> : <ListPlus className="h-4 w-4" />}
+            Add Weekly Basics
+          </Button>
+        )}
 
         <Button
           variant="outline"
           size="sm"
-          onClick={() => setIsCategoryDialogOpen(true)}
-          className="flex items-center gap-1"
+          onClick={onAddItem}
+          aria-label="Add Item"
+          className={`${touchSize} min-w-11 md:min-w-0 flex items-center gap-1`}
         >
-          <Tags className="h-4 w-4" />
-          <span className="hidden sm:inline">Categories</span>
+          <Plus className="h-4 w-4" />
+          <span className="hidden sm:inline">Add Item</span>
         </Button>
 
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="sm" className="flex items-center gap-1">
-              <Plus className="h-4 w-4" />
-              <span className="hidden sm:inline">Add</span>
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onClick={onAddItem}>
-              Add Item
-            </DropdownMenuItem>
-            {onAddItems && (
-              <DropdownMenuItem onClick={() => setShowFrequentItems(true)}>
-                <History className="h-4 w-4 mr-2" />
-                Add Frequent Items
-              </DropdownMenuItem>
-            )}
-            <DropdownMenuItem onClick={onManageStores}>
-              Manage Stores
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => setIsCategoryDialogOpen(true)}>
-              Manage Categories
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-
-        <Button 
-          variant="outline" 
+        <Button
+          variant="outline"
           size="sm"
           onClick={onReset}
-          className="flex items-center gap-1 text-red-600 hover:text-red-700"
+          aria-label="Reset list"
+          className={`${touchSize} min-w-11 md:min-w-0 flex items-center gap-1 text-red-600 hover:text-red-700`}
         >
           <RefreshCw className="h-4 w-4" />
           <span className="hidden sm:inline">Reset</span>
         </Button>
+
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="outline"
+              size="sm"
+              aria-label="More actions"
+              className={`${touchSize} min-w-11 md:min-w-0`}
+            >
+              <MoreHorizontal className="h-4 w-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-52">
+            {onAddItems && (
+              <DropdownMenuItem className={menuItemSize} onClick={() => setShowFrequentItems(true)}>
+                <History className="h-4 w-4 mr-2" />
+                Add Frequent Items
+              </DropdownMenuItem>
+            )}
+            <DropdownMenuItem
+              className={menuItemSize}
+              onClick={() => handlePrint(meals, groceryItems, () => groceryItems)}
+            >
+              <Printer className="h-4 w-4 mr-2" />
+              Print
+            </DropdownMenuItem>
+            <DropdownMenuItem className={menuItemSize} onClick={() => setIsShareOpen(true)}>
+              <Share2 className="h-4 w-4 mr-2" />
+              Share
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem className={menuItemSize} onClick={() => setIsCategoryDialogOpen(true)}>
+              <Tags className="h-4 w-4 mr-2" />
+              Manage Categories
+            </DropdownMenuItem>
+            <DropdownMenuItem className={menuItemSize} onClick={onManageStores}>
+              <Store className="h-4 w-4 mr-2" />
+              Manage Stores
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
 
       <CategoryManagementDialog
         open={isCategoryDialogOpen}
         onOpenChange={setIsCategoryDialogOpen}
+      />
+
+      <ShareDialog
+        isOpen={isShareOpen}
+        onClose={() => setIsShareOpen(false)}
+        title="Shopping List"
+        content={generateShoppingListContent(groceryItems.filter(item => !item.checked))}
+        type="shopping-list"
       />
 
       {onAddItems && (

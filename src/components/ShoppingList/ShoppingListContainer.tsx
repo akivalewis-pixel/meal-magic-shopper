@@ -23,6 +23,7 @@ interface ShoppingListContainerProps {
 }
 
 export const ShoppingListContainer = ({ 
+  meals,
   groceryItems,
   archivedItems,
   availableStores,
@@ -176,6 +177,7 @@ export const ShoppingListContainer = ({
       onAddItems={handleAddItems}
       onReset={resetList}
       getCurrentItems={getCurrentItems}
+      meals={meals}
     />
   );
 };

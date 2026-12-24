@@ -1,6 +1,6 @@
 
 import React, { useCallback } from "react";
-import { GroceryItem } from "@/types";
+import { GroceryItem, Meal } from "@/types";
 import { ShoppingListHeaderActions } from "./ShoppingListHeaderActions";
 import { ShoppingListSearchAndFilters } from "./ShoppingListSearchAndFilters";
 import { ShoppingListContent } from "./ShoppingListContent";
@@ -34,6 +34,7 @@ interface ShoppingListLayoutProps {
   onAddItems?: (items: Omit<GroceryItem, 'id' | 'checked'>[]) => void;
   onReset: () => void;
   getCurrentItems: () => GroceryItem[];
+  meals?: Meal[];
 }
 
 export const ShoppingListLayout = ({
@@ -53,7 +54,8 @@ export const ShoppingListLayout = ({
   onAddItem,
   onAddItems,
   onReset,
-  getCurrentItems
+  getCurrentItems,
+  meals = []
 }: ShoppingListLayoutProps) => {
   const isMobile = useIsMobile();
 
@@ -84,6 +86,8 @@ export const ShoppingListLayout = ({
               onReset={onReset}
               onAddItems={onAddItems}
               groceryItems={getCurrentItems()}
+              availableStores={availableStores}
+              meals={meals}
             />
           </div>
         </div>

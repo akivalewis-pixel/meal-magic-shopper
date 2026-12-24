@@ -1,0 +1,57 @@
+import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { SimpleListView } from "./SimpleListView";
+import { GroceryItem } from "@/types";
+
+// One stable object, like the real context: fresh functions on every call would retrigger effects.
+const categories = vi.hoisted(() => ({
+  getCategoryDisplayName: (name: string) => name,
+  getAllCategories: () => ["dairy", "other"],
+  customCategories: [],
+  defaultCategoryOverrides: {},
+  addCustomCategory: () => {},
+  addDefaultCategoryOverride: () => {},
+}));
+vi.mock("@/contexts/CustomCategoriesContext", () => ({ useCustomCategories: () => categories }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
+
+const item = (name: string, checked: boolean): GroceryItem => ({
+  id: name,
+  name,
+  checked,
+  category: "dairy",
+  quantity: "1",
+  store: "Unassigned",
+});
+
+describe("shopping list checked section", () => {
+  const renderList = (onToggleItem = vi.fn()) => {
+    render(
+      <SimpleListView
+        items={[item("Milk", false), item("Eggs", true), item("Butter", true)]}
+        availableStores={["Unassigned"]}
+        onUpdateItem={() => {}}
+        onToggleItem={onToggleItem}
+        onDeleteItem={() => {}}
+        groupByStore={false}
+      />,
+    );
+    return onToggleItem;
+  };
+
+  it("collapses checked items into one 'Checked (count)' section, closed by default", () => {
+    renderList();
+    expect(screen.getByText("Milk")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Checked (2)" })).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText("Eggs")).not.toBeInTheDocument();
+  });
+
+  it("shows the checked items when the section is opened, and lets them be unchecked", () => {
+    const onToggleItem = renderList();
+    fireEvent.click(screen.getByRole("button", { name: "Checked (2)" }));
+    expect(screen.getByText("Eggs")).toBeInTheDocument();
+    expect(screen.getByText("Butter")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Uncheck Eggs" }).parentElement!);
+    expect(onToggleItem).toHaveBeenCalledWith("Eggs");
+  });
+});
