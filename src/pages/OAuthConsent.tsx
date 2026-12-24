@@ -39,9 +39,7 @@ export default function OAuthConsent() {
       }
       const oauth = getOAuth();
       if (!oauth) {
-        setError(
-          "This Supabase project does not have the OAuth 2.1 authorization server enabled. Enable it in the Supabase dashboard under Authentication → OAuth server, then try again.",
-        );
+        setError("Connecting assistants is not available right now. Please try again later.");
         return;
       }
       const { data: sess } = await supabase.auth.getSession();
@@ -99,7 +97,11 @@ export default function OAuthConsent() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          {error && <p className="text-sm text-destructive">{error}</p>}
+          {error && (
+            <p role="alert" className="text-sm text-destructive">
+              Could not load this authorization request: {error}
+            </p>
+          )}
           {!error && !details && (
             <p className="flex items-center text-sm text-muted-foreground">
               <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Loading authorization request…

@@ -66,6 +66,7 @@
     "sonner": "^1.5.0",
     "tailwind-merge": "^2.5.2",
     "tailwindcss-animate": "^1.0.7",
+    "use-webmcp-tool": "^0.5.0",
     "uuid": "^11.1.0",
     "vaul": "^0.9.3",
     "vite-plugin-pwa": "^1.2.0",
@@ -73,6 +74,8 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.9.0",
+    "@lovable.dev/vite-plugin-dev-server-bridge": "^1.0.2",
+    "@lovable.dev/vite-plugin-hmr-gate": "^1.8.3",
     "@tailwindcss/typography": "^0.5.15",
     "@types/node": "^22.5.5",
     "@types/react": "^18.3.3",

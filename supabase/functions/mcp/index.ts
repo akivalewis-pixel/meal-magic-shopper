@@ -6,15 +6,56 @@
 import { auth, defineMcp } from "npm:@lovable.dev/mcp-js@0.24.0";
 
 // src/lib/mcp/tools/list-meals.ts
-import { createClient } from "npm:@supabase/supabase-js@^2.49.10";
 import { defineTool } from "npm:@lovable.dev/mcp-js@0.24.0";
 import { z } from "npm:zod@^3.23.8";
+
+// src/lib/mcp/supabase.ts
+import { createClient } from "npm:@supabase/supabase-js@^2.49.10";
+function runtimeEnv(name) {
+  const runtime = globalThis;
+  return runtime.Deno?.env?.get?.(name) ?? runtime.process?.env?.[name];
+}
+function configuredEnv(names) {
+  for (const name of names) {
+    const value = runtimeEnv(name)?.trim();
+    if (value) return value;
+  }
+  return void 0;
+}
+function supabaseProjectUrl() {
+  const url = configuredEnv(["SUPABASE_URL", "VITE_SUPABASE_URL"]);
+  if (!url) throw new Error("SUPABASE_URL (or VITE_SUPABASE_URL) is required");
+  return url;
+}
+function supabasePublishableKey() {
+  const direct = configuredEnv(["SUPABASE_PUBLISHABLE_KEY", "VITE_SUPABASE_PUBLISHABLE_KEY"]);
+  if (direct) return direct;
+  const keyset = runtimeEnv("SUPABASE_PUBLISHABLE_KEYS");
+  if (keyset) {
+    try {
+      const parsed = JSON.parse(keyset);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        const keys = parsed;
+        const key = [keys.default, ...Object.values(keys)].find((v) => typeof v === "string" && v.trim().startsWith("sb_publishable_"))?.trim();
+        if (key) return key;
+      }
+    } catch {
+    }
+  }
+  const legacy = configuredEnv(["SUPABASE_ANON_KEY", "VITE_SUPABASE_ANON_KEY"]);
+  if (legacy) return legacy;
+  throw new Error("SUPABASE_PUBLISHABLE_KEY, SUPABASE_PUBLISHABLE_KEYS, or SUPABASE_ANON_KEY is required");
+}
 function supabaseForUser(ctx) {
-  return createClient(process.env.SUPABASE_URL, process.env.SUPABASE_PUBLISHABLE_KEY, {
-    global: { headers: { Authorization: `Bearer ${ctx.getToken()}` } },
+  const token = ctx.getToken();
+  if (!token) throw new Error("supabaseForUser requires a verified OAuth token");
+  return createClient(supabaseProjectUrl(), supabasePublishableKey(), {
+    global: { headers: { Authorization: `Bearer ${token}` } },
     auth: { persistSession: false, autoRefreshToken: false }
   });
 }
+
+// src/lib/mcp/tools/list-meals.ts
 var list_meals_default = defineTool({
   name: "list_meals",
   title: "List meals",
@@ -42,15 +83,8 @@ var list_meals_default = defineTool({
 });
 
 // src/lib/mcp/tools/list-weekly-plans.ts
-import { createClient as createClient2 } from "npm:@supabase/supabase-js@^2.49.10";
 import { defineTool as defineTool2 } from "npm:@lovable.dev/mcp-js@0.24.0";
 import { z as z2 } from "npm:zod@^3.23.8";
-function supabaseForUser2(ctx) {
-  return createClient2(process.env.SUPABASE_URL, process.env.SUPABASE_PUBLISHABLE_KEY, {
-    global: { headers: { Authorization: `Bearer ${ctx.getToken()}` } },
-    auth: { persistSession: false, autoRefreshToken: false }
-  });
-}
 var list_weekly_plans_default = defineTool2({
   name: "list_weekly_plans",
   title: "List saved weekly meal plans",
@@ -63,7 +97,7 @@ var list_weekly_plans_default = defineTool2({
     if (!ctx.isAuthenticated()) {
       return { content: [{ type: "text", text: "Not authenticated" }], isError: true };
     }
-    const supabase = supabaseForUser2(ctx);
+    const supabase = supabaseForUser(ctx);
     const { data: plans, error } = await supabase.from("weekly_meal_plans").select("id, name, week_start_date, created_at").eq("user_id", ctx.getUserId()).order("created_at", { ascending: false });
     if (error) {
       return { content: [{ type: "text", text: error.message }], isError: true };
@@ -87,15 +121,8 @@ var list_weekly_plans_default = defineTool2({
 });
 
 // src/lib/mcp/tools/list-shopping-items.ts
-import { createClient as createClient3 } from "npm:@supabase/supabase-js@^2.49.10";
 import { defineTool as defineTool3 } from "npm:@lovable.dev/mcp-js@0.24.0";
 import { z as z3 } from "npm:zod@^3.23.8";
-function supabaseForUser3(ctx) {
-  return createClient3(process.env.SUPABASE_URL, process.env.SUPABASE_PUBLISHABLE_KEY, {
-    global: { headers: { Authorization: `Bearer ${ctx.getToken()}` } },
-    auth: { persistSession: false, autoRefreshToken: false }
-  });
-}
 var list_shopping_items_default = defineTool3({
   name: "list_shopping_items",
   title: "List shopping list items",
@@ -108,7 +135,7 @@ var list_shopping_items_default = defineTool3({
     if (!ctx.isAuthenticated()) {
       return { content: [{ type: "text", text: "Not authenticated" }], isError: true };
     }
-    const supabase = supabaseForUser3(ctx);
+    const supabase = supabaseForUser(ctx);
     let query = supabase.from("shopping_list_items").select("id, name, quantity, category, store, meal, checked").eq("user_id", ctx.getUserId());
     if (!includeChecked) query = query.eq("checked", false);
     const { data, error } = await query;
@@ -123,15 +150,8 @@ var list_shopping_items_default = defineTool3({
 });
 
 // src/lib/mcp/tools/add-shopping-item.ts
-import { createClient as createClient4 } from "npm:@supabase/supabase-js@^2.49.10";
 import { defineTool as defineTool4 } from "npm:@lovable.dev/mcp-js@0.24.0";
 import { z as z4 } from "npm:zod@^3.23.8";
-function supabaseForUser4(ctx) {
-  return createClient4(process.env.SUPABASE_URL, process.env.SUPABASE_PUBLISHABLE_KEY, {
-    global: { headers: { Authorization: `Bearer ${ctx.getToken()}` } },
-    auth: { persistSession: false, autoRefreshToken: false }
-  });
-}
 var add_shopping_item_default = defineTool4({
   name: "add_shopping_item",
   title: "Add shopping list item",
@@ -147,7 +167,7 @@ var add_shopping_item_default = defineTool4({
     if (!ctx.isAuthenticated()) {
       return { content: [{ type: "text", text: "Not authenticated" }], isError: true };
     }
-    const supabase = supabaseForUser4(ctx);
+    const supabase = supabaseForUser(ctx);
     const { data, error } = await supabase.from("shopping_list_items").insert({
       user_id: ctx.getUserId(),
       name,
@@ -170,8 +190,8 @@ var add_shopping_item_default = defineTool4({
 // src/lib/mcp/index.ts
 var projectRef = "qtwwfuzqgwdrsrcnjclm";
 var mcp_default = defineMcp({
-  name: "meal-magic-mcp",
-  title: "Meal Magic Shopper",
+  name: "meal-magic-shopper",
+  title: "meal-magic-shopper",
   version: "0.1.0",
   instructions: "Tools to read and modify the signed-in user's meal plans, saved weekly plans, and shopping list in Meal Magic Shopper.",
   auth: auth.oauth.issuer({

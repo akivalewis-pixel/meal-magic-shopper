@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Loader2 } from 'lucide-react';
+import { oauthReturnPath } from '@/lib/oauth-return-path';
 
 const Auth = () => {
   const [email, setEmail] = useState('');
@@ -17,18 +18,13 @@ const Auth = () => {
   const { user, signIn, signUp } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const nextParam = searchParams.get('next');
-  // Only honor same-origin relative paths.
-  const safeNext = nextParam && nextParam.startsWith('/') && !nextParam.startsWith('//') ? nextParam : null;
+  // Only same-origin paths are honored; anything else falls back to the home page.
+  const safeNext = oauthReturnPath(searchParams.get('next'));
 
   // Redirect authenticated users to home page (or to the requested next path).
   useEffect(() => {
     if (user) {
-      if (safeNext) {
-        window.location.href = safeNext;
-      } else {
-        navigate('/');
-      }
+      navigate(safeNext, { replace: true });
     }
   }, [user, navigate, safeNext]);
 
@@ -42,7 +38,7 @@ const Auth = () => {
   const handleSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    await signUp(email, password, fullName);
+    await signUp(email, password, fullName, safeNext);
     setLoading(false);
   };
 

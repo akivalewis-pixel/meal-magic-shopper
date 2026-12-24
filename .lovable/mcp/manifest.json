@@ -1,0 +1,125 @@
+{
+  "version": 1,
+  "sdk_version": "0.24.0",
+  "path": "/functions/v1/mcp",
+  "auth": {
+    "type": "oauth",
+    "issuer": "https://qtwwfuzqgwdrsrcnjclm.supabase.co/auth/v1",
+    "accepted_audiences": [
+      "authenticated"
+    ]
+  },
+  "mcp": {
+    "server": {
+      "name": "meal-magic-shopper",
+      "version": "0.1.0",
+      "title": "meal-magic-shopper"
+    },
+    "tools": [
+      {
+        "name": "list_meals",
+        "title": "List meals",
+        "description": "List meals in the signed-in user's current weekly meal plan. Optionally filter by day of the week.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "day": {
+              "type": "string",
+              "description": "Optional day filter, e.g. 'Monday'. Omit to list every planned meal."
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "list_weekly_plans",
+        "title": "List saved weekly meal plans",
+        "description": "List the signed-in user's saved weekly meal plans. Optionally include the meals for each plan.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "includeMeals": {
+              "type": "boolean",
+              "description": "If true, include each plan's meals (day, title, ingredients)."
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "list_shopping_items",
+        "title": "List shopping list items",
+        "description": "List items on the signed-in user's shopping list. Optionally include items already checked off.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "includeChecked": {
+              "type": "boolean",
+              "description": "If true, include items already marked as purchased. Defaults to false."
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "add_shopping_item",
+        "title": "Add shopping list item",
+        "description": "Add a manual item to the signed-in user's shopping list. Use for items not tied to a specific meal.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Item name, e.g. 'Milk'."
+            },
+            "quantity": {
+              "type": "string",
+              "description": "Quantity string, e.g. '2 gallons'."
+            },
+            "category": {
+              "type": "string",
+              "description": "Optional grocery category, e.g. 'dairy'."
+            },
+            "store": {
+              "type": "string",
+              "description": "Optional store name."
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      }
+    ]
+  }
+}
