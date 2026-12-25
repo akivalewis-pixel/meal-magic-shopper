@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState, ReactNode } from "react";
+import React, { useCallback, useContext, useEffect, useMemo, useState, ReactNode } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { logger } from "@/utils/logger";
 import {
@@ -9,29 +9,7 @@ import {
   moveCategoryInList,
   resolveCategoryId,
 } from "@/utils/categories";
-
-interface CustomCategoriesContextType {
-  customCategories: string[];
-  defaultCategoryOverrides: Record<string, string>;
-  /** Adds a category and returns its id; returns the existing id when the name is already in use. */
-  addCustomCategory: (categoryName: string) => string | null;
-  /** Deletes any category except "Other"; its items are shown under "Other". */
-  removeCategory: (category: string) => void;
-  removeCustomCategory: (categoryName: string) => void;
-  /** Renames any category; items keep their category and show the new name everywhere. */
-  renameCategory: (category: string, newName: string) => void;
-  addDefaultCategoryOverride: (originalName: string, newName: string) => void;
-  removeDefaultCategoryOverride: (originalName: string) => void;
-  moveCategory: (category: string, direction: "up" | "down") => void;
-  resetCategoriesToDefault: () => void;
-  /** Categories in the user's shopping order. */
-  getAllCategories: () => string[];
-  getCategoryDisplayName: (category: string) => string;
-  /** The category an item is shown under: deleted ones fall back to "Other". */
-  resolveCategory: (category: string | null | undefined) => string;
-}
-
-const CustomCategoriesContext = createContext<CustomCategoriesContextType | undefined>(undefined);
+import { CustomCategoriesContext, CustomCategoriesContextType } from "./customCategoriesStore";
 
 const STORAGE_KEYS = {
   custom: "mealPlannerCustomCategories",
