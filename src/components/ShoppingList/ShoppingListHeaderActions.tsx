@@ -26,6 +26,8 @@ import { ShareDialog, generateShoppingListContent } from "@/components/Share";
 import { usePrintLogic } from "@/components/Print/usePrintLogic";
 import { useWeeklyBasics } from "@/hooks/useWeeklyBasics";
 import { GroceryItem, Meal } from "@/types";
+import { useCustomCategories } from "@/contexts/CustomCategoriesContext";
+import { sortByCategoryOrder } from "@/utils/categories";
 
 interface ShoppingListHeaderActionsProps {
   viewMode: "list" | "board";
@@ -56,6 +58,20 @@ export const ShoppingListHeaderActions = ({
   const [showFrequentItems, setShowFrequentItems] = useState(false);
   const [isShareOpen, setIsShareOpen] = useState(false);
   const { handlePrint } = usePrintLogic();
+  const { getAllCategories, getCategoryDisplayName, resolveCategory } = useCustomCategories();
+
+  // Printing and sharing follow the same category order and names as the list on screen.
+  const itemsForOutput = (items: GroceryItem[]) => {
+    const order = getAllCategories();
+    return sortByCategoryOrder(
+      [...new Set(items.map(item => resolveCategory(item.category)))],
+      order
+    ).flatMap(category =>
+      items
+        .filter(item => resolveCategory(item.category) === category)
+        .map(item => ({ ...item, category: getCategoryDisplayName(category) as GroceryItem["category"] }))
+    );
+  };
   const { addWeeklyBasics, loading: addingBasics } = useWeeklyBasics({
     currentItems: groceryItems,
     availableStores,
@@ -119,7 +135,7 @@ export const ShoppingListHeaderActions = ({
             )}
             <DropdownMenuItem
               className={menuItemSize}
-              onClick={() => handlePrint(meals, groceryItems, () => groceryItems)}
+              onClick={() => handlePrint(meals, groceryItems, () => groceryItems, itemsForOutput)}
             >
               <Printer className="h-4 w-4 mr-2" />
               Print
@@ -150,7 +166,7 @@ export const ShoppingListHeaderActions = ({
         isOpen={isShareOpen}
         onClose={() => setIsShareOpen(false)}
         title="Shopping List"
-        content={generateShoppingListContent(groceryItems.filter(item => !item.checked))}
+        content={generateShoppingListContent(itemsForOutput(groceryItems.filter(item => !item.checked)))}
         type="shopping-list"
       />
 

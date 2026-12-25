@@ -5,12 +5,17 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useCustomCategories } from "@/contexts/CustomCategoriesContext";
 import { GroceryItem } from "@/types";
 import { v4 as uuidv4 } from "uuid";
 import { getLastUsedStore } from "@/utils/itemHistory";
 import { loadLastStoreMap } from "@/utils/itemHistoryLoader";
+import { CategoryManagementDialog } from "./CategoryManagementDialog";
+import { FALLBACK_CATEGORY } from "@/utils/categories";
+
+// Select value for the "add a new category" entry; never saved as a category.
+const ADD_CATEGORY_OPTION = "__add_category__";
 
 interface AddItemFormProps {
   open: boolean;
@@ -33,14 +38,27 @@ export const AddItemForm = ({
 }: AddItemFormProps) => {
   const [name, setName] = useState("");
   const [quantity, setQuantity] = useState("1");
-  const [category, setCategory] = useState("other");
+  const [category, setCategory] = useState(FALLBACK_CATEGORY);
+  const [isAddingCategory, setIsAddingCategory] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState("");
+  const [isManagingCategories, setIsManagingCategories] = useState(false);
   const [store, setStore] = useState("Unassigned"); // Default to "Unassigned"
   // Once the user picks a store themselves, stop suggesting one.
   const [storeTouched, setStoreTouched] = useState(false);
   const [lastStores, setLastStores] = useState<Map<string, string>>(new Map());
   const [searchTerm, setSearchTerm] = useState("");
   const [activeTab, setActiveTab] = useState<"add" | "search">("add");
-  const { getAllCategories, getCategoryDisplayName } = useCustomCategories();
+  const { getAllCategories, getCategoryDisplayName, addCustomCategory, resolveCategory } = useCustomCategories();
+  // If the chosen category is deleted while this form is open, fall back to Other.
+  const selectedCategory = resolveCategory(category);
+
+  const handleAddCategory = () => {
+    if (!newCategoryName.trim()) return;
+    const added = addCustomCategory(newCategoryName);
+    if (added) setCategory(added);
+    setNewCategoryName("");
+    setIsAddingCategory(false);
+  };
   
   useEffect(() => {
     if (onSearchArchivedItems) {
@@ -72,7 +90,7 @@ export const AddItemForm = ({
       id: uuidv4(),
       name: name.trim(),
       quantity: quantity || "1",
-      category: category as any,
+      category: selectedCategory as any,
       checked: false,
       store: selectedStore
     };
@@ -87,7 +105,9 @@ export const AddItemForm = ({
   const resetForm = () => {
     setName("");
     setQuantity("1");
-    setCategory("other");
+    setCategory(FALLBACK_CATEGORY);
+    setIsAddingCategory(false);
+    setNewCategoryName("");
     setStore("Unassigned"); // Reset to "Unassigned"
     setStoreTouched(false);
     setSearchTerm("");
@@ -140,22 +160,77 @@ export const AddItemForm = ({
               </div>
 
               <div>
-                <Label htmlFor="item-category">Category</Label>
-                <Select
-                  value={category}
-                  onValueChange={(value) => setCategory(value)}
-                >
-                  <SelectTrigger id="item-category" className="mt-1">
-                    <SelectValue placeholder="Select category" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {getAllCategories().map((cat) => (
-                      <SelectItem key={cat} value={cat}>
-                        {getCategoryDisplayName(cat)}
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="item-category">Category</Label>
+                  <Button
+                    type="button"
+                    variant="link"
+                    size="sm"
+                    className="h-auto p-0 text-xs"
+                    onClick={() => setIsManagingCategories(true)}
+                  >
+                    Manage categories
+                  </Button>
+                </div>
+                {isAddingCategory ? (
+                  <div className="mt-1 flex gap-2">
+                    <Input
+                      id="item-category"
+                      value={newCategoryName}
+                      onChange={(e) => setNewCategoryName(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          // Add the category without submitting the item
+                          e.preventDefault();
+                          handleAddCategory();
+                        } else if (e.key === "Escape") {
+                          e.stopPropagation();
+                          setIsAddingCategory(false);
+                          setNewCategoryName("");
+                        }
+                      }}
+                      placeholder="New category name"
+                      className="flex-1"
+                      autoFocus
+                    />
+                    <Button type="button" onClick={handleAddCategory} disabled={!newCategoryName.trim()}>
+                      Add
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        setIsAddingCategory(false);
+                        setNewCategoryName("");
+                      }}
+                    >
+                      Cancel
+                    </Button>
+                  </div>
+                ) : (
+                  <Select
+                    value={selectedCategory}
+                    onValueChange={(value) => {
+                      if (value === ADD_CATEGORY_OPTION) setIsAddingCategory(true);
+                      else setCategory(value);
+                    }}
+                  >
+                    <SelectTrigger id="item-category" className="mt-1">
+                      <SelectValue placeholder="Select category" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {getAllCategories().map((cat) => (
+                        <SelectItem key={cat} value={cat}>
+                          {getCategoryDisplayName(cat)}
+                        </SelectItem>
+                      ))}
+                      <SelectSeparator />
+                      <SelectItem value={ADD_CATEGORY_OPTION} className="text-primary">
+                        + Add category...
                       </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                    </SelectContent>
+                  </Select>
+                )}
               </div>
 
               <div>

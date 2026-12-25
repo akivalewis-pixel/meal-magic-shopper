@@ -6,7 +6,8 @@ import { GroceryItem } from "@/types";
 // One stable object, like the real context: fresh functions on every call would retrigger effects.
 const categories = vi.hoisted(() => ({
   getCategoryDisplayName: (name: string) => name,
-  getAllCategories: () => ["dairy", "other"],
+  getAllCategories: () => ["produce", "dairy", "other"],
+  resolveCategory: (name: string) => (name === "deleted" ? "other" : name),
   customCategories: [],
   defaultCategoryOverrides: {},
   addCustomCategory: () => {},
@@ -15,11 +16,11 @@ const categories = vi.hoisted(() => ({
 vi.mock("@/contexts/CustomCategoriesContext", () => ({ useCustomCategories: () => categories }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 
-const item = (name: string, checked: boolean): GroceryItem => ({
+const item = (name: string, checked: boolean, category = "dairy"): GroceryItem => ({
   id: name,
   name,
   checked,
-  category: "dairy",
+  category: category as GroceryItem["category"],
   quantity: "1",
   store: "Unassigned",
 });
@@ -53,5 +54,31 @@ describe("shopping list checked section", () => {
     expect(screen.getByText("Butter")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("checkbox", { name: "Uncheck Eggs" }).parentElement!);
     expect(onToggleItem).toHaveBeenCalledWith("Eggs");
+  });
+});
+
+describe("shopping list category order", () => {
+  const renderItems = (items: GroceryItem[]) =>
+    render(
+      <SimpleListView
+        items={items}
+        availableStores={["Unassigned"]}
+        onUpdateItem={() => {}}
+        onToggleItem={() => {}}
+        onDeleteItem={() => {}}
+        groupByStore={false}
+      />,
+    );
+
+  it("shows categories in the user's shopping order, not the order items were added", () => {
+    renderItems([item("Soap", false, "other"), item("Milk", false, "dairy"), item("Apples", false, "produce")]);
+    const headings = screen.getAllByRole("heading", { level: 4 }).map(h => h.textContent);
+    expect(headings).toEqual(["produce (1 items)", "dairy (1 items)", "other (1 items)"]);
+  });
+
+  it("shows items from a deleted category under Other", () => {
+    renderItems([item("Soap", false, "other"), item("Peas", false, "deleted")]);
+    const headings = screen.getAllByRole("heading", { level: 4 }).map(h => h.textContent);
+    expect(headings).toEqual(["other (2 items)"]);
   });
 });

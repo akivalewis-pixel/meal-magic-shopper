@@ -6,6 +6,7 @@ import { ItemRow } from "./ItemRow";
 import { CategoryHeader } from "./CategoryHeader";
 import { useCustomCategories } from "@/contexts/CustomCategoriesContext";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { sortByCategoryOrder } from "@/utils/categories";
 
 interface SimpleListViewProps {
   items: GroceryItem[];
@@ -31,7 +32,8 @@ export const SimpleListView = React.memo(({
   onAddStore
 }: SimpleListViewProps) => {
   const isMobile = useIsMobile();
-  const { getCategoryDisplayName } = useCustomCategories();
+  const { getCategoryDisplayName, getAllCategories, resolveCategory } = useCustomCategories();
+  const categoryOrder = getAllCategories();
   
   // Unchecked items make up the main list; checked ones collapse into one section at the bottom
   const activeItems = items.filter(item => !item.checked);
@@ -62,7 +64,7 @@ export const SimpleListView = React.memo(({
     if (groupByStore) {
       activeItems.forEach(item => {
         const store = item.store || "Unassigned";
-        const category = item.category;
+        const category = resolveCategory(item.category);
         
         if (!currentGrouping[store]) {
           currentGrouping[store] = {};
@@ -85,7 +87,7 @@ export const SimpleListView = React.memo(({
       // Group by category only
       const categoryGrouping: Record<string, GroceryItem[]> = {};
       activeItems.forEach(item => {
-        const category = item.category;
+        const category = resolveCategory(item.category);
         if (!categoryGrouping[category]) {
           categoryGrouping[category] = [];
         }
@@ -101,7 +103,7 @@ export const SimpleListView = React.memo(({
     }
     
     return currentGrouping;
-  }, [activeItems, groupByStore, customCategoryNames]);
+  }, [activeItems, groupByStore, customCategoryNames, resolveCategory]);
 
   const checkedSection = checkedItems.length > 0 && (
     <div className="border-t border-border pt-2">
@@ -153,7 +155,9 @@ export const SimpleListView = React.memo(({
             </h3>
           )}
           
-          {Object.entries(storeCategories).map(([categoryName, categoryItems]) => (
+          {sortByCategoryOrder(Object.keys(storeCategories), categoryOrder).map(categoryName => {
+            const categoryItems = storeCategories[categoryName];
+            return (
             <div key={`${storeName}-${categoryName}`} className="mb-3 sm:mb-4">
               <CategoryHeader
                 categoryName={getDisplayCategoryName(categoryName)}
@@ -176,7 +180,8 @@ export const SimpleListView = React.memo(({
                 ))}
               </ul>
             </div>
-          ))}
+            );
+          })}
         </div>
       ))}
       {checkedSection}

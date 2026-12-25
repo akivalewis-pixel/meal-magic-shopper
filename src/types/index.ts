@@ -3,6 +3,7 @@ export type DietaryPreference = 'vegetarian' | 'vegan' | 'kosher' | 'halal' | 'g
 
 export type GroceryCategory = 
   | 'produce' 
+  | 'deli' 
   | 'dairy' 
   | 'meat' 
   | 'grains' 

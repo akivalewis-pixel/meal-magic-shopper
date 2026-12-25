@@ -1,169 +1,253 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState, ReactNode } from "react";
 import { useToast } from "@/hooks/use-toast";
+import { logger } from "@/utils/logger";
+import {
+  FALLBACK_CATEGORY,
+  buildCategoryList,
+  defaultCategoryLabel,
+  isDefaultCategory,
+  moveCategoryInList,
+  resolveCategoryId,
+} from "@/utils/categories";
 
 interface CustomCategoriesContextType {
   customCategories: string[];
   defaultCategoryOverrides: Record<string, string>;
-  addCustomCategory: (categoryName: string) => void;
+  /** Adds a category and returns its id; returns the existing id when the name is already in use. */
+  addCustomCategory: (categoryName: string) => string | null;
+  /** Deletes any category except "Other"; its items are shown under "Other". */
+  removeCategory: (category: string) => void;
   removeCustomCategory: (categoryName: string) => void;
+  /** Renames any category; items keep their category and show the new name everywhere. */
+  renameCategory: (category: string, newName: string) => void;
   addDefaultCategoryOverride: (originalName: string, newName: string) => void;
   removeDefaultCategoryOverride: (originalName: string) => void;
+  moveCategory: (category: string, direction: "up" | "down") => void;
+  resetCategoriesToDefault: () => void;
+  /** Categories in the user's shopping order. */
   getAllCategories: () => string[];
   getCategoryDisplayName: (category: string) => string;
+  /** The category an item is shown under: deleted ones fall back to "Other". */
+  resolveCategory: (category: string | null | undefined) => string;
 }
 
 const CustomCategoriesContext = createContext<CustomCategoriesContextType | undefined>(undefined);
+
+const STORAGE_KEYS = {
+  custom: "mealPlannerCustomCategories",
+  overrides: "mealPlannerDefaultCategoryOverrides",
+  order: "mealPlannerCategoryOrder",
+  deleted: "mealPlannerDeletedCategories",
+};
+
+function readStored<T>(key: string, fallback: T): T {
+  try {
+    const saved = localStorage.getItem(key);
+    return saved ? (JSON.parse(saved) as T) : fallback;
+  } catch (error) {
+    logger.error("Error loading saved categories:", key, error);
+    return fallback;
+  }
+}
 
 export function CustomCategoriesProvider({ children }: { children: ReactNode }) {
   const { toast } = useToast();
   const [customCategories, setCustomCategories] = useState<string[]>([]);
   const [defaultCategoryOverrides, setDefaultCategoryOverrides] = useState<Record<string, string>>({});
+  const [categoryOrder, setCategoryOrder] = useState<string[]>([]);
+  const [deletedCategories, setDeletedCategories] = useState<string[]>([]);
   const [isInitialized, setIsInitialized] = useState(false);
 
   // Load initial data from localStorage once on mount
   useEffect(() => {
-    const savedCategories = localStorage.getItem('mealPlannerCustomCategories');
-    const savedOverrides = localStorage.getItem('mealPlannerDefaultCategoryOverrides');
-    
-    if (savedCategories) {
-      try {
-        setCustomCategories(JSON.parse(savedCategories));
-      } catch (error) {
-        console.error("Error loading custom categories:", error);
-      }
-    }
-    
-    if (savedOverrides) {
-      try {
-        setDefaultCategoryOverrides(JSON.parse(savedOverrides));
-      } catch (error) {
-        console.error("Error loading category overrides:", error);
-      }
-    }
+    setCustomCategories(readStored<string[]>(STORAGE_KEYS.custom, []));
+    setCategoryOrder(readStored<string[]>(STORAGE_KEYS.order, []));
+    setDeletedCategories(readStored<string[]>(STORAGE_KEYS.deleted, []));
 
-    // Migration: Check for old useCategoryNames data
-    const oldCategoryNames = localStorage.getItem('mealPlannerCustomCategoryNames');
-    if (oldCategoryNames) {
-      try {
-        const parsed = JSON.parse(oldCategoryNames);
-        setDefaultCategoryOverrides(prev => ({ ...prev, ...parsed }));
-        localStorage.removeItem('mealPlannerCustomCategoryNames');
-      } catch (error) {
-        console.error("Error migrating old category names:", error);
-      }
-    }
+    // Migration: fold in names saved by the old useCategoryNames hook
+    const oldNames = readStored<Record<string, string>>("mealPlannerCustomCategoryNames", {});
+    localStorage.removeItem("mealPlannerCustomCategoryNames");
+    setDefaultCategoryOverrides({
+      ...readStored<Record<string, string>>(STORAGE_KEYS.overrides, {}),
+      ...oldNames,
+    });
 
     setIsInitialized(true);
   }, []);
 
-  // Save custom categories to localStorage (only after initialization)
+  // Save to localStorage (only after initialization)
   useEffect(() => {
-    if (isInitialized) {
-      localStorage.setItem('mealPlannerCustomCategories', JSON.stringify(customCategories));
-    }
-  }, [customCategories, isInitialized]);
+    if (!isInitialized) return;
+    localStorage.setItem(STORAGE_KEYS.custom, JSON.stringify(customCategories));
+    localStorage.setItem(STORAGE_KEYS.overrides, JSON.stringify(defaultCategoryOverrides));
+    localStorage.setItem(STORAGE_KEYS.order, JSON.stringify(categoryOrder));
+    localStorage.setItem(STORAGE_KEYS.deleted, JSON.stringify(deletedCategories));
+  }, [customCategories, defaultCategoryOverrides, categoryOrder, deletedCategories, isInitialized]);
 
-  // Save default category overrides to localStorage (only after initialization)
-  useEffect(() => {
-    if (isInitialized) {
-      localStorage.setItem('mealPlannerDefaultCategoryOverrides', JSON.stringify(defaultCategoryOverrides));
-    }
-  }, [defaultCategoryOverrides, isInitialized]);
+  const orderedCategories = useMemo(
+    () => buildCategoryList({ customCategories, deletedCategories, savedOrder: categoryOrder }),
+    [customCategories, deletedCategories, categoryOrder],
+  );
 
-  const addCustomCategory = (categoryName: string) => {
-    const trimmedName = categoryName.trim();
-    if (!trimmedName) return;
+  const getAllCategories = useCallback(() => orderedCategories, [orderedCategories]);
 
-    setCustomCategories(prev => {
-      const exists = prev.some(cat => cat.toLowerCase() === trimmedName.toLowerCase());
-      if (exists) {
+  const getCategoryDisplayName = useCallback(
+    (category: string) => defaultCategoryOverrides[category] || defaultCategoryLabel(category),
+    [defaultCategoryOverrides],
+  );
+
+  const resolveCategory = useCallback(
+    (category: string | null | undefined) => resolveCategoryId(category, deletedCategories),
+    [deletedCategories],
+  );
+
+  /** The category already using this name (as its id or its shown name), if any. */
+  const findByName = useCallback(
+    (name: string, ignore?: string) => {
+      const wanted = name.trim().toLowerCase();
+      return orderedCategories.find(
+        (id) =>
+          id !== ignore &&
+          (id.toLowerCase() === wanted || getCategoryDisplayName(id).toLowerCase() === wanted),
+      );
+    },
+    [orderedCategories, getCategoryDisplayName],
+  );
+
+  const addCustomCategory = useCallback(
+    (categoryName: string): string | null => {
+      const trimmedName = categoryName.trim();
+      if (!trimmedName) return null;
+
+      const existing = findByName(trimmedName);
+      if (existing) {
         toast({
           title: "Category Already Exists",
-          description: `"${trimmedName}" is already in your categories`,
+          description: `"${getCategoryDisplayName(existing)}" is already in your categories`,
         });
-        return prev;
+        return existing;
       }
-      
+
+      // Adding back a category that was deleted restores it, with the items it had.
+      const deleted = deletedCategories.find((id) => id.toLowerCase() === trimmedName.toLowerCase());
+      const id = deleted ?? trimmedName;
+      if (deleted) {
+        setDeletedCategories((prev) => prev.filter((cat) => cat !== deleted));
+      }
+      if (!isDefaultCategory(id)) {
+        setCustomCategories((prev) => (prev.includes(id) ? prev : [...prev, id]));
+      }
       toast({
         title: "Category Added",
         description: `"${trimmedName}" has been added to your categories`,
       });
-      
-      return [...prev, trimmedName];
-    });
-  };
+      return id;
+    },
+    [findByName, getCategoryDisplayName, deletedCategories, toast],
+  );
 
-  const removeCustomCategory = (categoryName: string) => {
-    setCustomCategories(prev => {
-      const updated = prev.filter(cat => cat !== categoryName);
-      
+  const removeCategory = useCallback(
+    (category: string) => {
+      if (category === FALLBACK_CATEGORY) return;
+      const displayName = getCategoryDisplayName(category);
+      setCustomCategories((prev) => prev.filter((cat) => cat !== category));
+      setDeletedCategories((prev) => (prev.includes(category) ? prev : [...prev, category]));
+      setCategoryOrder((prev) => prev.filter((cat) => cat !== category));
+      setDefaultCategoryOverrides((prev) => {
+        const updated = { ...prev };
+        delete updated[category];
+        return updated;
+      });
       toast({
         title: "Category Removed",
-        description: `"${categoryName}" has been removed from your categories`,
+        description: `"${displayName}" was removed. Its items are now under "${getCategoryDisplayName(FALLBACK_CATEGORY)}".`,
       });
-      
-      return updated;
-    });
-  };
+    },
+    [getCategoryDisplayName, toast],
+  );
 
-  const addDefaultCategoryOverride = (originalName: string, newName: string) => {
-    const trimmedName = newName.trim();
-    if (!trimmedName) return;
+  const renameCategory = useCallback(
+    (category: string, newName: string) => {
+      const trimmedName = newName.trim();
+      if (!trimmedName || trimmedName === getCategoryDisplayName(category)) return;
 
-    setDefaultCategoryOverrides(prev => {
-      const updated = { ...prev, [originalName]: trimmedName };
-      
+      if (findByName(trimmedName, category)) {
+        toast({
+          title: "Category Already Exists",
+          description: `"${trimmedName}" is already in your categories`,
+        });
+        return;
+      }
+
+      const previousName = getCategoryDisplayName(category);
+      setDefaultCategoryOverrides((prev) => {
+        const updated = { ...prev };
+        // Going back to the built-in name needs no saved rename.
+        if (trimmedName === defaultCategoryLabel(category)) delete updated[category];
+        else updated[category] = trimmedName;
+        return updated;
+      });
       toast({
         title: "Category Renamed",
-        description: `"${originalName}" renamed to "${trimmedName}"`,
+        description: `"${previousName}" renamed to "${trimmedName}"`,
       });
-      
-      return updated;
-    });
-  };
-
-  const removeDefaultCategoryOverride = (originalName: string) => {
-    setDefaultCategoryOverrides(prev => {
-      const updated = { ...prev };
-      delete updated[originalName];
-      
-      toast({
-        title: "Category Name Reset",
-        description: `"${originalName}" name has been reset to default`,
-      });
-      
-      return updated;
-    });
-  };
-
-  const getAllCategories = () => {
-    const baseDefaults = ["produce", "dairy", "meat", "grains", "frozen", "pantry", "spices", "other"];
-    return [...baseDefaults, ...customCategories];
-  };
-
-  const getCategoryDisplayName = (category: string) => {
-    if (defaultCategoryOverrides[category]) {
-      return defaultCategoryOverrides[category];
-    }
-    return category.charAt(0).toUpperCase() + category.slice(1);
-  };
-
-  return (
-    <CustomCategoriesContext.Provider
-      value={{
-        customCategories,
-        defaultCategoryOverrides,
-        addCustomCategory,
-        removeCustomCategory,
-        addDefaultCategoryOverride,
-        removeDefaultCategoryOverride,
-        getAllCategories,
-        getCategoryDisplayName,
-      }}
-    >
-      {children}
-    </CustomCategoriesContext.Provider>
+    },
+    [findByName, getCategoryDisplayName, toast],
   );
+
+  const removeDefaultCategoryOverride = useCallback(
+    (originalName: string) => renameCategory(originalName, defaultCategoryLabel(originalName)),
+    [renameCategory],
+  );
+
+  const moveCategory = useCallback(
+    (category: string, direction: "up" | "down") => {
+      setCategoryOrder(moveCategoryInList(orderedCategories, category, direction));
+    },
+    [orderedCategories],
+  );
+
+  const resetCategoriesToDefault = useCallback(() => {
+    setCategoryOrder([]);
+    setDeletedCategories((prev) => prev.filter((cat) => !isDefaultCategory(cat)));
+    toast({
+      title: "Categories Reset",
+      description: "The built-in categories are back in walk-the-store order",
+    });
+  }, [toast]);
+
+  const value = useMemo<CustomCategoriesContextType>(
+    () => ({
+      customCategories,
+      defaultCategoryOverrides,
+      addCustomCategory,
+      removeCategory,
+      removeCustomCategory: removeCategory,
+      renameCategory,
+      addDefaultCategoryOverride: renameCategory,
+      removeDefaultCategoryOverride,
+      moveCategory,
+      resetCategoriesToDefault,
+      getAllCategories,
+      getCategoryDisplayName,
+      resolveCategory,
+    }),
+    [
+      customCategories,
+      defaultCategoryOverrides,
+      addCustomCategory,
+      removeCategory,
+      renameCategory,
+      removeDefaultCategoryOverride,
+      moveCategory,
+      resetCategoriesToDefault,
+      getAllCategories,
+      getCategoryDisplayName,
+      resolveCategory,
+    ],
+  );
+
+  return <CustomCategoriesContext.Provider value={value}>{children}</CustomCategoriesContext.Provider>;
 }
 
 export function useCustomCategories() {

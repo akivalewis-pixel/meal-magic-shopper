@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from "react";
-import { GroceryItem, GroceryCategory } from "@/types";
+import React, { useState } from "react";
+import { GroceryItem } from "@/types";
+import { isDefaultCategory } from "@/utils/categories";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -21,41 +22,25 @@ export const CategoryDropdown = ({
   item,
   onCategoryChange
 }: CategoryDropdownProps) => {
-  const { 
-    customCategories, 
+  const {
     addCustomCategory,
     defaultCategoryOverrides,
     getCategoryDisplayName,
-    getAllCategories
+    getAllCategories,
+    resolveCategory
   } = useCustomCategories();
-  
+
   const [isAddingNew, setIsAddingNew] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState("");
   const [isOpen, setIsOpen] = useState(false);
-  const [allCategories, setAllCategories] = useState<Array<{name: string, isDefault: boolean, displayName: string}>>([]);
 
-  // Default categories from types
-  const defaultCategories: GroceryCategory[] = [
-    "produce", "dairy", "meat", "grains", "frozen", "pantry", "spices", "other"
-  ];
-
-  // Update categories whenever dependencies change
-  useEffect(() => {
-    const updatedCategories = [
-      ...defaultCategories.map(cat => ({ 
-        name: cat, 
-        isDefault: true,
-        displayName: getCategoryDisplayName(cat)
-      })),
-      ...customCategories.map(cat => ({ 
-        name: cat, 
-        isDefault: false,
-        displayName: cat.charAt(0).toUpperCase() + cat.slice(1)
-      }))
-    ];
-    setAllCategories(updatedCategories);
-    // categories updated
-  }, [customCategories, defaultCategoryOverrides, getCategoryDisplayName]);
+  // Categories in the user's shopping order
+  const currentCategory = resolveCategory(item.category);
+  const allCategories = getAllCategories().map(name => ({
+    name,
+    isDefault: isDefaultCategory(name),
+    displayName: getCategoryDisplayName(name)
+  }));
 
   const handleCategorySelect = (category: string) => {
     onCategoryChange(item, category);
@@ -64,8 +49,8 @@ export const CategoryDropdown = ({
 
   const handleAddNewCategory = () => {
     if (newCategoryName.trim()) {
-      addCustomCategory(newCategoryName.trim());
-      onCategoryChange(item, newCategoryName.trim());
+      const added = addCustomCategory(newCategoryName.trim());
+      if (added) onCategoryChange(item, added);
       setNewCategoryName("");
       setIsAddingNew(false);
       setIsOpen(false);
@@ -86,7 +71,7 @@ export const CategoryDropdown = ({
   };
 
   const getCurrentDisplayName = () => {
-    return getCategoryDisplayName(item.category);
+    return getCategoryDisplayName(currentCategory);
   };
 
   return (
@@ -107,7 +92,7 @@ export const CategoryDropdown = ({
           <DropdownMenuItem
             key={name}
             onClick={() => handleCategorySelect(name)}
-            className={item.category === name ? "bg-accent" : ""}
+            className={currentCategory === name ? "bg-accent" : ""}
           >
             {displayName}
             {!isDefault && <span className="text-xs text-muted-foreground ml-auto">Custom</span>}

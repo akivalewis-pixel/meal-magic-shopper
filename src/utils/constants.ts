@@ -1,6 +1,7 @@
 
 // Constants used across the application
 import { DietaryPreference, GroceryCategory } from "@/types";
+import { DEFAULT_CATEGORIES } from "./categories";
 
 export const daysOfWeek = [
   "Sunday",
@@ -23,16 +24,7 @@ export const dietaryOptions: { label: string; value: DietaryPreference }[] = [
   { label: "Nut-Free", value: "nut-free" },
 ];
 
-export const groceryCategories: { label: string; value: GroceryCategory }[] = [
-  { label: "Produce", value: "produce" },
-  { label: "Dairy", value: "dairy" },
-  { label: "Meat", value: "meat" },
-  { label: "Grains", value: "grains" },
-  { label: "Frozen", value: "frozen" },
-  { label: "Pantry", value: "pantry" },
-  { label: "Spices", value: "spices" },
-  { label: "Other", value: "other" },
-];
+export const groceryCategories = DEFAULT_CATEGORIES as { label: string; value: GroceryCategory }[];
 
 export const departments = [
   "Produce",

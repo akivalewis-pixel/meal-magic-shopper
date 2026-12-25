@@ -8,7 +8,9 @@ export const usePrintLogic = () => {
   const handlePrint = useCallback((
     meals: Meal[], 
     groceryItems: GroceryItem[], 
-    getCurrentItems?: () => GroceryItem[]
+    getCurrentItems?: () => GroceryItem[],
+    // Orders and labels the items the way the list shows them on screen
+    prepareItems?: (items: GroceryItem[]) => GroceryItem[]
   ) => {
     console.log("PrintButton: Starting print process...");
     
@@ -26,6 +28,10 @@ export const usePrintLogic = () => {
       console.log("PrintButton: Using groceryItems fallback, found", currentItems.length, "active items");
     }
     
+    if (prepareItems) {
+      currentItems = prepareItems(currentItems);
+    }
+
     console.log("PrintButton: Items to print:", currentItems.map(item => ({
       id: item.id,
       name: item.name,
